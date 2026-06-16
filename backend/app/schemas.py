@@ -18,7 +18,8 @@ class VoterCreate(VoterBase):
 
 class Voter(VoterBase):
     id: int
-    photo_path: str
+    photo_path: Optional[str] = None
+    photo_data: Optional[str] = None
     has_voted: bool
     
     class Config:

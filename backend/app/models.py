@@ -15,7 +15,8 @@ class Voter(Base):
     voter_id = Column(String, unique=True, index=True)
     name = Column(String)
     age = Column(Integer)
-    photo_path = Column(String) # Path to the saved face image
+    photo_path = Column(String, nullable=True) # Path to the saved face image (backward compatibility)
+    photo_data = Column(String, nullable=True) # Base64 encoded face image data for persistence
     has_voted = Column(Boolean, default=False)
     
 class Candidate(Base):

@@ -1,5 +1,7 @@
 import os
 import shutil
+import base64
+import numpy as np
 from fastapi import FastAPI, Depends, HTTPException, Form, UploadFile, File
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
@@ -94,16 +96,32 @@ def register_voter(
     if existing_voter:
         raise HTTPException(status_code=400, detail="Voter ID already registered.")
     
-    os.makedirs("uploads", exist_ok=True)
+    # Read image bytes and encode to base64
+    try:
+        photo_bytes = photo.file.read()
+        photo_base64 = base64.b64encode(photo_bytes).decode('utf-8')
+    except Exception as e:
+        raise HTTPException(status_code=400, detail="Failed to read upload photo.")
+
+    # Reset file pointer for writing to local file if needed
+    photo.file.seek(0)
+    
+    # Save a local file as backup (non-blocking if it fails, e.g. on Render)
     file_location = f"uploads/{voter_id}.jpg"
-    with open(file_location, "wb+") as buffer:
-        shutil.copyfileobj(photo.file, buffer)
+    try:
+        os.makedirs("uploads", exist_ok=True)
+        with open(file_location, "wb+") as buffer:
+            shutil.copyfileobj(photo.file, buffer)
+    except Exception:
+        # On Render or read-only disks, writing to disk might fail. We ignore the error and keep photo_path as the placeholder.
+        pass
         
     new_voter = models.Voter(
         voter_id=voter_id,
         name=name,
         age=age,
         photo_path=file_location,
+        photo_data=photo_base64,
         has_voted=False
     )
     db.add(new_voter)
@@ -116,6 +134,7 @@ def register_voter(
         name=new_voter.name,
         age=new_voter.age,
         photo_path=new_voter.photo_path,
+        photo_data=new_voter.photo_data,
         has_voted=new_voter.has_voted
     )
 
@@ -136,13 +155,27 @@ def login_voter(
         db.commit()
         raise HTTPException(status_code=404, detail="Voter ID not registered.")
     
-    os.makedirs("uploads", exist_ok=True)
-    temp_path = f"uploads/temp_{voter_id}.jpg"
-    with open(temp_path, "wb+") as buffer:
-        shutil.copyfileobj(photo.file, buffer)
+    # Load img1 (registered face) from database base64, or fallback to file system
+    img1 = None
+    if voter.photo_data:
+        try:
+            img1_bytes = base64.b64decode(voter.photo_data)
+            nparr1 = np.frombuffer(img1_bytes, np.uint8)
+            img1 = cv2.imdecode(nparr1, cv2.IMREAD_GRAYSCALE)
+        except Exception:
+            pass
+            
+    if img1 is None and voter.photo_path and os.path.exists(voter.photo_path):
+        img1 = cv2.imread(voter.photo_path, cv2.IMREAD_GRAYSCALE)
         
-    img1 = cv2.imread(voter.photo_path, cv2.IMREAD_GRAYSCALE)
-    img2 = cv2.imread(temp_path, cv2.IMREAD_GRAYSCALE)
+    # Load img2 (login face) directly from uploaded file bytes without writing to disk
+    img2 = None
+    try:
+        photo_bytes = photo.file.read()
+        nparr2 = np.frombuffer(photo_bytes, np.uint8)
+        img2 = cv2.imdecode(nparr2, cv2.IMREAD_GRAYSCALE)
+    except Exception:
+        pass
     
     if img1 is None or img2 is None:
         log = models.SecurityLog(

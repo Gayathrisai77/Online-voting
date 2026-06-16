@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecureVote — Online Voting System</title>
+  <meta name="description" content="A secure, transparent, and tamper-proof online voting platform for democratic elections." />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .hero { min-height: 90vh; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem; position: relative; z-index: 1; }
+    .hero-badge { display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(108,99,255,0.1); border: 1px solid rgba(108,99,255,0.3); color: var(--accent); padding: 0.4rem 1rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 1.5rem; }
+    .hero h1 { font-size: clamp(2.5rem, 6vw, 5rem); font-weight: 800; line-height: 1.1; margin-bottom: 1.25rem; }
+    .hero h1 span { background: linear-gradient(135deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero p { font-size: 1.15rem; color: var(--text-muted); max-width: 580px; margin: 0 auto 2.5rem; line-height: 1.7; }
+    .hero-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+    .features { padding: 5rem 0; }
+    .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; }
+    .feature-card { background: var(--bg-card); backdrop-filter: blur(20px); border: 1px solid var(--border); border-radius: var(--radius); padding: 2rem; transition: var(--transition); }
+    .feature-card:hover { border-color: rgba(108,99,255,0.4); transform: translateY(-4px); box-shadow: var(--glow); }
+    .feature-icon { font-size: 2.5rem; margin-bottom: 1rem; }
+    .feature-card h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .feature-card p { color: var(--text-muted); font-size: 0.9rem; line-height: 1.6; }
+    .section-title { text-align: center; margin-bottom: 3rem; }
+    .section-title h2 { font-size: 2rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .section-title p { color: var(--text-muted); }
+    .steps { padding: 4rem 0; }
+    .steps-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; }
+    .step { text-align: center; padding: 1.5rem; }
+    .step-num { width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.1rem; margin: 0 auto 1rem; }
+    .step h4 { font-weight: 700; margin-bottom: 0.4rem; }
+    .step p { color: var(--text-muted); font-size: 0.88rem; }
+    footer { text-align: center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem; border-top: 1px solid var(--border); position: relative; z-index: 1; }
+  </style>
+</head>
+<body>
+  <div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <nav>
+    <a href="index.html" class="nav-logo">🗳 SecureVote</a>
+    <div class="nav-links">
+      <a href="results.html">📊 <span>Results</span></a>
+      <a href="register.html">📝 <span>Register</span></a>
+      <a href="login.html" class="btn btn-primary btn-sm">Login to Vote</a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div>
+      <div class="hero-badge">🔒 Secure · Transparent · Tamper-Proof</div>
+      <h1>Your Vote,<br /><span>Your Voice.</span></h1>
+      <p>A next-generation online voting platform with face recognition, real-time results, and robust fraud detection — built for the digital age of democracy.</p>
+      <div class="hero-actions">
+        <a href="login.html" class="btn btn-primary btn-lg">🗳 Vote Now</a>
+        <a href="register.html" class="btn btn-outline btn-lg">📝 Register to Vote</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="container">
+    <section class="features">
+      <div class="section-title">
+        <h2>Why SecureVote?</h2>
+        <p>Everything you need for a trustworthy election.</p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">🤳</div>
+          <h3>Face Recognition Login</h3>
+          <p>Voters verify identity using live face matching — no passwords, no impersonation.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🚫</div>
+          <h3>One Person, One Vote</h3>
+          <p>Duplicate vote attempts are detected and blocked instantly across all sessions.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📊</div>
+          <h3>Live Results</h3>
+          <p>Real-time vote counts and charts update automatically as votes are cast.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🛡️</div>
+          <h3>Fraud Detection</h3>
+          <p>AI-powered monitoring flags suspicious behaviour and face mismatches instantly.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🔐</div>
+          <h3>JWT Security</h3>
+          <p>All admin operations are protected with secure token-based authentication.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📱</div>
+          <h3>Fully Responsive</h3>
+          <p>Works seamlessly on desktop, tablet, and mobile devices.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="steps">
+      <div class="section-title">
+        <h2>How It Works</h2>
+        <p>Vote in three simple steps.</p>
+      </div>
+      <div class="steps-list">
+        <div class="step">
+          <div class="step-num">1</div>
+          <h4>Register</h4>
+          <p>Sign up with your Voter ID and capture your face photo for future verification.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <h4>Verify</h4>
+          <p>Log in with your Voter ID and live face scan — no passwords needed.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <h4>Vote</h4>
+          <p>Choose your candidate and confirm your vote. Done — securely and permanently.</p>
+        </div>
+      </div>
+      <div style="text-align:center;margin-top:2rem">
+        <a href="admin-login.html" class="btn btn-secondary">🔧 Admin Panel</a>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <p>🗳 SecureVote &copy; 2026 — Built with FastAPI + Face Recognition</p>
+  </footer>
+
+  <!-- Chatbot Widget -->
+  <button class="chatbot-trigger" onclick="toggleChat()" id="chatTrigger">💬</button>
+  <div class="chatbot-window hidden" id="chatWindow">
+    <div class="chat-header">
+      <h3>🤖 SecureBot</h3>
+      <button class="chat-close" onclick="toggleChat()">✖</button>
+    </div>
+    <div class="chat-messages" id="chatMessages">
+      <div class="chat-msg bot">Hi! I can help you with questions about voting, registration, or candidates.</div>
+    </div>
+    <div class="chat-input-area">
+      <input type="text" id="chatInput" class="chat-input" placeholder="Ask a question..." onkeypress="handleChatKey(event)" />
+      <button class="chat-btn" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    function toggleChat() {
+      const w = document.getElementById('chatWindow');
+      w.classList.toggle('hidden');
+    }
+    
+    async function sendMessage() {
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      appendMessage('user', text);
+      input.value = '';
+
+      try {
+        const res = await fetch(`${window.location.origin}/chat/`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({query: text})
+        });
+        if (res.ok) {
+          const data = await res.json();
+          appendMessage('bot', data.response);
+        } else {
+          appendMessage('bot', "Sorry, I couldn't process that request.");
+        }
+      } catch (e) {
+        appendMessage('bot', "Server is currently unavailable. Ensure the backend is running.");
+      }
+    }
+
+    function appendMessage(sender, text) {
+      const msgs = document.getElementById('chatMessages');
+      const div = document.createElement('div');
+      div.className = 'chat-msg ' + sender;
+      div.innerText = text;
+      msgs.appendChild(div);
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+
+    function handleChatKey(e) {
+      if (e.key === 'Enter') sendMessage();
+    }
+  </script>
+</body>
+</html>

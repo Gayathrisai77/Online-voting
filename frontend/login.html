@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — SecureVote</title>
+  <meta name="description" content="Login with your Voter ID and face verification to cast your vote securely." />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .login-wrapper { display:flex; align-items:center; justify-content:center; min-height: calc(100vh - 80px); padding: 2rem; position: relative; z-index: 1; }
+    .login-box { width: 100%; max-width: 480px; }
+    .step-indicator { display:flex; gap:0.5rem; margin-bottom:2rem; }
+    .step-dot { flex:1; height:4px; border-radius:2px; background:var(--border); transition: var(--transition); }
+    .step-dot.done { background:var(--accent); }
+    .webcam-section { margin: 1.5rem 0; }
+    .webcam-controls { display:flex; gap:0.75rem; margin-top:1rem; justify-content:center; }
+  </style>
+</head>
+<body>
+  <div class="bg-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
+
+  <nav>
+    <a href="index.html" class="nav-logo">🗳 SecureVote</a>
+    <div class="nav-links">
+      <a href="register.html">📝 Register</a>
+      <a href="results.html">📊 Results</a>
+    </div>
+  </nav>
+
+  <div class="login-wrapper">
+    <div class="login-box">
+      <div class="page-header" style="padding-top:0">
+        <h1>Voter Login</h1>
+        <p>Enter your Voter ID and verify your face to proceed</p>
+      </div>
+
+      <div class="step-indicator">
+        <div class="step-dot done" id="dot1"></div>
+        <div class="step-dot" id="dot2"></div>
+      </div>
+
+      <div id="alertBox" class="alert"></div>
+
+      <div class="card">
+        <!-- Step 1 -->
+        <div id="step1">
+          <h3 style="margin-bottom:1.25rem;font-size:1.1rem">Step 1 — Enter your Voter ID</h3>
+          <div class="form-group">
+            <label class="form-label">Voter ID</label>
+            <input id="voterId" class="form-control" type="text" placeholder="e.g. VTR-20261234" />
+          </div>
+          <button class="btn btn-primary btn-block" onclick="goToFaceStep()">Continue →</button>
+          <p style="text-align:center;margin-top:1rem;color:var(--text-muted);font-size:0.88rem">
+            Not registered yet? <a href="register.html" style="color:var(--accent)">Register here</a>
+          </p>
+        </div>
+
+        <!-- Step 2 -->
+        <div id="step2" style="display:none">
+          <h3 style="margin-bottom:0.5rem;font-size:1.1rem">Step 2 — Verify your face</h3>
+          <p style="color:var(--text-muted);font-size:0.88rem;margin-bottom:1rem">Point your camera at your face and click Verify.</p>
+
+          <div class="webcam-section">
+            <div class="webcam-box">
+              <video id="videoFeed" autoplay muted playsinline></video>
+              <div class="webcam-overlay"><div class="face-guide"></div></div>
+            </div>
+            <div class="webcam-controls">
+              <button type="button" class="btn btn-secondary" id="startCamBtn" onclick="startCamera()">📷 Start Camera</button>
+              <button type="button" class="btn btn-success" id="verifyBtn" onclick="verifyFace()" disabled>🔍 Verify Face</button>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:0.5rem;margin-top:1rem">
+            <button class="btn btn-secondary" onclick="backToStep1()" style="flex:1">← Back</button>
+            <button class="btn btn-primary" id="verifySubmit" onclick="verifyFace()" disabled style="flex:2">🔐 Login</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="captureCanvas" style="display:none"></canvas>
+
+  <script>
+    const API = window.location.origin;
+    let stream = null;
+
+    function goToFaceStep() {
+      const vid = document.getElementById('voterId').value.trim();
+      if (!vid) { showAlert('warning', '⚠️ Please enter your Voter ID.'); return; }
+      document.getElementById('step1').style.display = 'none';
+      document.getElementById('step2').style.display = 'block';
+      document.getElementById('dot2').classList.add('done');
+    }
+
+    function backToStep1() {
+      document.getElementById('step1').style.display = 'block';
+      document.getElementById('step2').style.display = 'none';
+      document.getElementById('dot2').classList.remove('done');
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    }
+
+    async function startCamera() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+        document.getElementById('videoFeed').srcObject = stream;
+        document.getElementById('verifyBtn').disabled = false;
+        document.getElementById('verifySubmit').disabled = false;
+        document.getElementById('startCamBtn').disabled = true;
+        document.getElementById('startCamBtn').textContent = '📷 Live';
+      } catch(e) {
+        showAlert('danger', '❌ Camera error: ' + e.message);
+      }
+    }
+
+    async function verifyFace() {
+      const video = document.getElementById('videoFeed');
+      const canvas = document.getElementById('captureCanvas');
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+
+      const btn = document.getElementById('verifySubmit');
+      btn.disabled = true; btn.textContent = '⏳ Verifying...';
+
+      canvas.toBlob(async blob => {
+        const formData = new FormData();
+        formData.append('voter_id', document.getElementById('voterId').value.trim());
+        formData.append('photo', blob, 'face.jpg');
+
+        try {
+          const res = await fetch(`${API}/voters/login`, { method: 'POST', body: formData });
+          const data = await res.json();
+          if (res.ok) {
+            localStorage.setItem('voter_id', document.getElementById('voterId').value.trim());
+            localStorage.setItem('voter_token', data.access_token || '');
+            showAlert('success', '✅ Identity verified! Redirecting to vote...');
+            if (stream) stream.getTracks().forEach(t => t.stop());
+            setTimeout(() => window.location.href = 'vote.html', 1500);
+          } else {
+            showAlert('danger', '❌ ' + (data.detail || 'Face verification failed.'));
+            btn.disabled = false; btn.textContent = '🔐 Login';
+          }
+        } catch(err) {
+          showAlert('danger', '❌ Cannot connect to server. Make sure the backend is running.');
+          btn.disabled = false; btn.textContent = '🔐 Login';
+        }
+      }, 'image/jpeg', 0.9);
+    }
+
+    function showAlert(type, msg) {
+      const box = document.getElementById('alertBox');
+      box.className = `alert alert-${type} show`;
+      box.textContent = msg;
+      setTimeout(() => box.classList.remove('show'), 6000);
+    }
+  </script>
+</body>
+</html>

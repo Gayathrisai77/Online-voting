@@ -1,0 +1,24 @@
+# Virtual Environment
+backend/venv/
+.venv/
+env/
+venv/
+ENV/
+
+# Python Cache
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Databases
+backend/sql_app.db
+*.db
+*.sqlite3
+
+# Uploads / Temp Files
+backend/uploads/
+uploads/
+
+# IDE files
+.vscode/
+.idea/

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register — SecureVote</title>
+  <meta name="description" content="Register to vote. Provide your details and capture your face for secure identity verification." />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .register-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: start; }
+    @media(max-width:768px){ .register-grid { grid-template-columns: 1fr; } }
+    .captured-preview { margin-top: 1rem; display: none; }
+    .captured-preview img { width: 100%; border-radius: var(--radius-sm); border: 2px solid var(--success); }
+    .webcam-controls { display: flex; gap: 0.75rem; margin-top: 1rem; justify-content: center; }
+  </style>
+</head>
+<body>
+  <div class="bg-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
+
+  <nav>
+    <a href="index.html" class="nav-logo">🗳 SecureVote</a>
+    <div class="nav-links">
+      <a href="login.html">🔑 Login</a>
+      <a href="results.html">📊 Results</a>
+    </div>
+  </nav>
+
+  <div class="container" style="max-width:900px">
+    <div class="page-header">
+      <h1>Voter Registration</h1>
+      <p>Create your voter account with a face photo for secure identification</p>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div class="register-grid">
+      <!-- Left: Form -->
+      <div class="card">
+        <h2 style="font-size:1.2rem;margin-bottom:1.5rem;font-weight:700;">📋 Your Details</h2>
+        <form id="registerForm">
+          <div class="form-group">
+            <label class="form-label">Voter ID *</label>
+            <input id="voterId" class="form-control" type="text" placeholder="e.g. VTR-20261234" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input id="voterName" class="form-control" type="text" placeholder="Your full legal name" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Age *</label>
+            <input id="voterAge" class="form-control" type="number" min="18" max="120" placeholder="Must be 18 or older" required />
+          </div>
+
+          <div id="captureStatus" class="alert alert-warning show" style="display:flex">
+            ⚠️ Please capture your face photo before submitting.
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="submitBtn">
+            📝 Complete Registration
+          </button>
+
+          <p style="text-align:center;margin-top:1rem;color:var(--text-muted);font-size:0.88rem">
+            Already registered? <a href="login.html" style="color:var(--accent)">Login here</a>
+          </p>
+        </form>
+      </div>
+
+      <!-- Right: Webcam -->
+      <div class="card">
+        <h2 style="font-size:1.2rem;margin-bottom:1rem;font-weight:700;">📸 Face Photo</h2>
+        <p style="color:var(--text-muted);font-size:0.88rem;margin-bottom:1rem">
+          Position your face within the circle and click capture.
+        </p>
+        <div class="webcam-box">
+          <video id="videoFeed" autoplay muted playsinline></video>
+          <div class="webcam-overlay"><div class="face-guide"></div></div>
+        </div>
+        <div class="webcam-controls">
+          <button type="button" class="btn btn-secondary" id="startCamBtn" onclick="startCamera()">📷 Start Camera</button>
+          <button type="button" class="btn btn-success" id="captureBtn" onclick="capturePhoto()" disabled>✅ Capture</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="retakeBtn" onclick="retakePhoto()" style="display:none">🔄 Retake</button>
+        </div>
+        <canvas id="captureCanvas" style="display:none"></canvas>
+        <div class="captured-preview" id="capturedPreview">
+          <img id="capturedImg" src="" alt="Captured face" />
+          <p style="text-align:center;color:var(--success);font-size:0.88rem;margin-top:0.5rem">✅ Photo captured!</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.origin;
+    let stream = null;
+    let capturedBlob = null;
+
+    async function startCamera() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+        document.getElementById('videoFeed').srcObject = stream;
+        document.getElementById('captureBtn').disabled = false;
+        document.getElementById('startCamBtn').disabled = true;
+        document.getElementById('startCamBtn').textContent = '📷 Camera On';
+      } catch(e) {
+        showAlert('danger', '❌ Could not access camera: ' + e.message);
+      }
+    }
+
+    function capturePhoto() {
+      const video = document.getElementById('videoFeed');
+      const canvas = document.getElementById('captureCanvas');
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      canvas.toBlob(blob => {
+        capturedBlob = blob;
+        const url = URL.createObjectURL(blob);
+        document.getElementById('capturedImg').src = url;
+        document.getElementById('capturedPreview').style.display = 'block';
+        document.getElementById('retakeBtn').style.display = 'inline-flex';
+        document.getElementById('captureBtn').style.display = 'none';
+        document.getElementById('captureStatus').style.display = 'none';
+        if(stream) stream.getTracks().forEach(t => t.stop());
+      }, 'image/jpeg', 0.9);
+    }
+
+    function retakePhoto() {
+      capturedBlob = null;
+      document.getElementById('capturedPreview').style.display = 'none';
+      document.getElementById('retakeBtn').style.display = 'none';
+      document.getElementById('captureBtn').style.display = 'inline-flex';
+      document.getElementById('captureBtn').disabled = true;
+      document.getElementById('captureStatus').style.display = 'flex';
+      document.getElementById('startCamBtn').disabled = false;
+      document.getElementById('startCamBtn').textContent = '📷 Start Camera';
+    }
+
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!capturedBlob) { showAlert('warning', '⚠️ Please capture your face photo first.'); return; }
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true; btn.textContent = '⏳ Registering...';
+
+      const formData = new FormData();
+      formData.append('voter_id', document.getElementById('voterId').value.trim());
+      formData.append('name', document.getElementById('voterName').value.trim());
+      formData.append('age', document.getElementById('voterAge').value);
+      formData.append('photo', capturedBlob, 'face.jpg');
+
+      try {
+        const res = await fetch(`${API}/voters/register`, { method: 'POST', body: formData });
+        const data = await res.json();
+        if (res.ok) {
+          showAlert('success', '✅ Registration successful! You can now login to vote.');
+          document.getElementById('registerForm').reset();
+          document.getElementById('capturedPreview').style.display = 'none';
+          setTimeout(() => window.location.href = 'login.html', 2500);
+        } else {
+          showAlert('danger', '❌ ' + (data.detail || 'Registration failed.'));
+        }
+      } catch(err) {
+        showAlert('danger', '❌ Cannot connect to server. Make sure the backend is running.');
+      } finally {
+        btn.disabled = false; btn.textContent = '📝 Complete Registration';
+      }
+    });
+
+    function showAlert(type, msg) {
+      const box = document.getElementById('alertBox');
+      box.className = `alert alert-${type} show`;
+      box.textContent = msg;
+      setTimeout(() => box.classList.remove('show'), 6000);
+    }
+  </script>
+</body>
+</html>

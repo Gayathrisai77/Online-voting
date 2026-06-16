@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — SecureVote</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .admin-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:2rem; flex-wrap:wrap; gap:1rem; }
+    .admin-header h1 { font-size:1.8rem; font-weight:800; }
+    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+    @media(max-width:600px){ .form-row { grid-template-columns:1fr; } }
+    .log-event { padding:0.1rem 0.6rem; border-radius:4px; font-size:0.78rem; font-weight:700; }
+    .log-FACE_MISMATCH { background:rgba(255,82,82,0.15); color:#ff5252; }
+    .log-MULTIPLE_ATTEMPTS { background:rgba(255,215,64,0.15); color:#ffd740; }
+    .log-SUSPICIOUS_BEHAVIOR { background:rgba(255,152,0,0.15); color:#ff9800; }
+    .log-other { background:rgba(0,212,255,0.15); color:#00d4ff; }
+    .action-col { display:flex; gap:0.4rem; }
+    .empty-state { text-align:center; padding:3rem; color:var(--text-muted); }
+  </style>
+</head>
+<body>
+  <div class="bg-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
+
+  <nav>
+    <a href="index.html" class="nav-logo">🗳 SecureVote</a>
+    <div class="nav-links">
+      <a href="results.html">📊 Results</a>
+      <a href="#" onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="admin-header">
+      <div>
+        <h1>🔧 Admin Dashboard</h1>
+        <p style="color:var(--text-muted)">Manage candidates, voters, and monitor the election</p>
+        <div style="margin-top: 0.5rem;" id="electionStatusBadge"></div>
+      </div>
+      <div style="display:flex; gap:1rem;">
+        <button class="btn btn-secondary btn-sm" onclick="refreshAll()">🔄 Refresh</button>
+        <button class="btn btn-danger btn-sm" id="endElectionBtn" onclick="confirmEndElection()">🛑 End Election</button>
+      </div>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('parties', this)">🚩 Parties</button>
+      <button class="tab-btn" onclick="switchTab('candidates', this)">🏛 Candidates</button>
+      <button class="tab-btn" onclick="switchTab('voters', this)">👥 Voters</button>
+      <button class="tab-btn" onclick="switchTab('logs', this)">🛡 Security Logs</button>
+      <button class="tab-btn" onclick="switchTab('results', this)">📊 Results</button>
+    </div>
+
+    <!-- PARTIES TAB -->
+    <div class="tab-content active" id="tab-parties">
+      <div class="card" style="margin-bottom:1.5rem">
+        <h3 style="margin-bottom:1rem;font-weight:700">➕ Register Party</h3>
+        <div class="form-row">
+          <div class="form-group" style="margin:0">
+            <input id="partyName" class="form-control" type="text" placeholder="Political party name" />
+          </div>
+          <div class="form-group" style="margin:0">
+            <input id="partyLogo" class="form-control" type="text" placeholder="Logo image URL (optional)" />
+          </div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:1rem" onclick="addParty()">➕ Add Party</button>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:1rem;font-weight:700">🚩 All Parties</h3>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>ID</th><th>Party Name</th><th>Logo URL</th><th>Actions</th></tr></thead>
+            <tbody id="partiesTable"><tr><td colspan="4" class="empty-state">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- CANDIDATES TAB -->
+    <div class="tab-content" id="tab-candidates">
+      <div class="card" style="margin-bottom:1.5rem">
+        <h3 style="margin-bottom:1rem;font-weight:700">➕ Add Candidate</h3>
+        <div class="form-row">
+          <div class="form-group" style="margin:0">
+            <input id="candidateName" class="form-control" type="text" placeholder="Candidate full name" />
+          </div>
+          <div class="form-group" style="margin:0">
+            <input id="candidateParty" class="form-control" type="text" placeholder="Political party" />
+          </div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:1rem" onclick="addCandidate()">➕ Add Candidate</button>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:1rem;font-weight:700">🏛 All Candidates</h3>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>ID</th><th>Name</th><th>Party</th><th>Actions</th></tr></thead>
+            <tbody id="candidatesTable"><tr><td colspan="4" class="empty-state">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VOTERS TAB -->
+    <div class="tab-content" id="tab-voters">
+      <div class="card">
+        <h3 style="margin-bottom:1rem;font-weight:700">👥 Registered Voters</h3>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>ID</th><th>Voter ID</th><th>Name</th><th>Age</th><th>Status</th></tr></thead>
+            <tbody id="votersTable"><tr><td colspan="5" class="empty-state">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECURITY LOGS TAB -->
+    <div class="tab-content" id="tab-logs">
+      <div class="card">
+        <h3 style="margin-bottom:1rem;font-weight:700">🛡 Security Events</h3>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Time</th><th>Voter ID</th><th>Event</th><th>Details</th></tr></thead>
+            <tbody id="logsTable"><tr><td colspan="4" class="empty-state">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS TAB -->
+    <div class="tab-content" id="tab-results">
+      <div class="card">
+        <h3 style="margin-bottom:1rem;font-weight:700">📊 Election Results</h3>
+        <canvas id="adminBarChart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Modal -->
+  <div class="modal-backdrop" id="deleteModal">
+    <div class="modal">
+      <h3 id="deleteModalTitle">🗑 Delete?</h3>
+      <p id="deleteModalText">This will permanently remove this item.</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeDeleteModal()">Cancel</button>
+        <button class="btn btn-danger" id="confirmDeleteBtn">🗑 Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End Election Modal -->
+  <div class="modal-backdrop" id="endElectionModal">
+    <div class="modal">
+      <h3>🛑 End Election?</h3>
+      <p>Are you sure you want to complete the election? Voting will be stopped immediately and this cannot be undone.</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeEndElectionModal()">Cancel</button>
+        <button class="btn btn-danger" id="confirmEndElectionBtn" onclick="endElection()">🛑 End Election</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.origin;
+    let adminToken = localStorage.getItem('admin_token');
+    let barChart = null;
+
+    if (!adminToken) { window.location.href = 'admin-login.html'; }
+
+    const authHeaders = { 'Authorization': `Bearer ${adminToken}`, 'Content-Type': 'application/json' };
+
+    window.onload = () => refreshAll();
+
+    function authFetch(url, opts = {}) {
+      return fetch(url, { ...opts, headers: { ...authHeaders, ...(opts.headers || {}) } });
+    }
+
+    async function refreshAll() {
+      loadElectionStatus();
+      loadStats();
+      loadParties();
+      loadCandidates();
+      loadVoters();
+      loadLogs();
+      loadResults();
+    }
+
+    async function loadElectionStatus() {
+      try {
+        const res = await fetch(`${API}/election/status`);
+        const data = await res.json();
+        const badge = document.getElementById('electionStatusBadge');
+        const endBtn = document.getElementById('endElectionBtn');
+        if (data.election_active) {
+          badge.innerHTML = '<span class="badge badge-success">🟢 Election Active</span>';
+          endBtn.style.display = 'inline-block';
+        } else {
+          badge.innerHTML = '<span class="badge badge-danger">🔴 Election Completed</span>';
+          endBtn.style.display = 'none';
+        }
+      } catch {}
+    }
+
+    async function loadStats() {
+      try {
+        const [cr, vr] = await Promise.all([
+          fetch(`${API}/candidates`).then(r=>r.json()).catch(()=>[]),
+          authFetch(`${API}/voters`).then(r=>r.json()).catch(()=>[])
+        ]);
+        const voted = Array.isArray(vr) ? vr.filter(v=>v.has_voted).length : 0;
+        const total = Array.isArray(vr) ? vr.length : 0;
+        document.getElementById('statsGrid').innerHTML = `
+          <div class="stat-card"><div class="stat-value">${Array.isArray(cr)?cr.length:0}</div><div class="stat-label">Candidates</div></div>
+          <div class="stat-card"><div class="stat-value">${total}</div><div class="stat-label">Voters</div></div>
+          <div class="stat-card"><div class="stat-value">${voted}</div><div class="stat-label">Votes Cast</div></div>
+          <div class="stat-card"><div class="stat-value">${total>0?Math.round((voted/total)*100):0}%</div><div class="stat-label">Turnout</div></div>
+        `;
+      } catch {}
+    }
+
+    async function loadParties() {
+      const tbody = document.getElementById('partiesTable');
+      try {
+        const res = await fetch(`${API}/parties/`);
+        const data = await res.json();
+        tbody.innerHTML = data.length ? data.map(p => `
+          <tr>
+            <td><span class="badge badge-info">#${p.id}</span></td>
+            <td><strong>${p.name}</strong></td>
+            <td>${p.logo_url ? `<img src="${p.logo_url}" style="height:24px" alt="logo"/>` : 'None'}</td>
+            <td><div class="action-col">
+              <button class="btn btn-danger btn-sm" onclick="confirmDeleteParty(${p.id}, '${p.name}')">🗑 Delete</button>
+            </div></td>
+          </tr>`).join('') : '<tr><td colspan="4" class="empty-state">No parties yet.</td></tr>';
+      } catch { tbody.innerHTML = '<tr><td colspan="4" class="empty-state">Failed to load.</td></tr>'; }
+    }
+
+    async function addParty() {
+      const name = document.getElementById('partyName').value.trim();
+      const logo_url = document.getElementById('partyLogo').value.trim() || null;
+      if (!name) { showAlert('warning', '⚠️ Please provide a party name.'); return; }
+      try {
+        const res = await fetch(`${API}/parties/`, { 
+            method:'POST', 
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name, logo_url}) 
+        });
+        if (res.ok) {
+          showAlert('success', `✅ "${name}" added successfully.`);
+          document.getElementById('partyName').value = '';
+          document.getElementById('partyLogo').value = '';
+          loadParties();
+        } else { const d = await res.json(); showAlert('danger', '❌ ' + (d.detail||'Failed.')); }
+      } catch { showAlert('danger', '❌ Server error.'); }
+    }
+
+    async function loadCandidates() {
+      const tbody = document.getElementById('candidatesTable');
+      try {
+        const res = await fetch(`${API}/candidates`);
+        const data = await res.json();
+        tbody.innerHTML = data.length ? data.map(c => `
+          <tr>
+            <td><span class="badge badge-info">#${c.id}</span></td>
+            <td><strong>${c.name}</strong></td>
+            <td><span class="badge badge-accent">${c.party}</span></td>
+            <td><div class="action-col">
+              <button class="btn btn-danger btn-sm" onclick="confirmDelete(${c.id}, '${c.name}')">🗑 Delete</button>
+            </div></td>
+          </tr>`).join('') : '<tr><td colspan="4" class="empty-state">No candidates yet.</td></tr>';
+      } catch { tbody.innerHTML = '<tr><td colspan="4" class="empty-state">Failed to load.</td></tr>'; }
+    }
+
+    async function addCandidate() {
+      const name = document.getElementById('candidateName').value.trim();
+      const party = document.getElementById('candidateParty').value.trim();
+      if (!name || !party) { showAlert('warning', '⚠️ Please fill in both name and party.'); return; }
+      try {
+        const res = await authFetch(`${API}/candidates`, { method:'POST', body: JSON.stringify({name, party}) });
+        if (res.ok) {
+          showAlert('success', `✅ "${name}" added successfully.`);
+          document.getElementById('candidateName').value = '';
+          document.getElementById('candidateParty').value = '';
+          loadCandidates(); loadStats();
+        } else { const d = await res.json(); showAlert('danger', '❌ ' + (d.detail||'Failed.')); }
+      } catch { showAlert('danger', '❌ Server error.'); }
+    }
+
+    let deleteTargetId = null;
+    function confirmDelete(id, name) {
+      deleteTargetId = id;
+      document.getElementById('deleteModalTitle').textContent = '🗑 Delete Candidate?';
+      document.getElementById('deleteModalText').textContent = `This will permanently remove ${name} and their associated votes.`;
+      document.getElementById('deleteModal').classList.add('show');
+      document.getElementById('confirmDeleteBtn').onclick = () => deleteCandidate(id);
+    }
+    
+    function confirmDeleteParty(id, name) {
+      deleteTargetId = id;
+      document.getElementById('deleteModalTitle').textContent = '🗑 Delete Party?';
+      document.getElementById('deleteModalText').textContent = `This will permanently remove the party "${name}". Candidates associated with this party will remain.`;
+      document.getElementById('deleteModal').classList.add('show');
+      document.getElementById('confirmDeleteBtn').onclick = () => deleteParty(id);
+    }
+    
+    function closeDeleteModal() { document.getElementById('deleteModal').classList.remove('show'); }
+
+    async function deleteParty(id) {
+      closeDeleteModal();
+      try {
+        const res = await authFetch(`${API}/parties/${id}`, { method:'DELETE' });
+        if (res.ok) { showAlert('success', '✅ Party removed.'); loadParties(); loadStats(); }
+        else { showAlert('danger', '❌ Failed to delete party.'); }
+      } catch { showAlert('danger', '❌ Server error.'); }
+    }
+
+    async function deleteCandidate(id) {
+      closeDeleteModal();
+      try {
+        const res = await authFetch(`${API}/candidates/${id}`, { method:'DELETE' });
+        if (res.ok) { showAlert('success', '✅ Candidate removed.'); loadCandidates(); loadStats(); }
+        else { showAlert('danger', '❌ Failed to delete.'); }
+      } catch { showAlert('danger', '❌ Server error.'); }
+    }
+
+    async function loadVoters() {
+      const tbody = document.getElementById('votersTable');
+      try {
+        const res = await authFetch(`${API}/voters`);
+        const data = await res.json();
+        tbody.innerHTML = Array.isArray(data) && data.length ? data.map(v => `
+          <tr>
+            <td><span class="badge badge-info">#${v.id}</span></td>
+            <td><strong>${v.voter_id}</strong></td>
+            <td>${v.name}</td>
+            <td>${v.age}</td>
+            <td>${v.has_voted
+              ? '<span class="badge badge-success">✅ Voted</span>'
+              : '<span class="badge badge-warning">⏳ Pending</span>'}</td>
+          </tr>`).join('') : '<tr><td colspan="5" class="empty-state">No voters registered.</td></tr>';
+      } catch { tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Failed to load (auth required).</td></tr>'; }
+    }
+
+    async function loadLogs() {
+      const tbody = document.getElementById('logsTable');
+      try {
+        const res = await authFetch(`${API}/security-logs`);
+        const data = await res.json();
+        tbody.innerHTML = Array.isArray(data) && data.length ? data.map(l => {
+          const evtClass = ['FACE_MISMATCH','MULTIPLE_ATTEMPTS','SUSPICIOUS_BEHAVIOR'].includes(l.event_type) ? l.event_type : 'other';
+          const ts = l.timestamp ? new Date(l.timestamp).toLocaleString() : '—';
+          return `<tr>
+            <td style="white-space:nowrap;font-size:0.82rem">${ts}</td>
+            <td>${l.voter_id_attempt || '—'}</td>
+            <td><span class="log-event log-${evtClass}">${l.event_type}</span></td>
+            <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${l.details||''}">${l.details||'—'}</td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="4" class="empty-state">No security events logged.</td></tr>';
+      } catch { tbody.innerHTML = '<tr><td colspan="4" class="empty-state">Failed to load (auth required).</td></tr>'; }
+    }
+
+    async function loadResults() {
+      try {
+        const res = await fetch(`${API}/results`);
+        const data = await res.json();
+        const candidates = data.candidates || [];
+        const colors = ['#6c63ff','#00d4ff','#ff6584','#ffd740','#00e676','#ff9f43'];
+        const ctx = document.getElementById('adminBarChart').getContext('2d');
+        if (barChart) barChart.destroy();
+        barChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: candidates.map(c => c.name),
+            datasets: [{ label: 'Votes', data: candidates.map(c => c.votes||0), backgroundColor: colors, borderRadius: 8 }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#8892b0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+              y: { ticks: { color: '#8892b0', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true }
+            }
+          }
+        });
+      } catch {}
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function showAlert(type, msg) {
+      const box = document.getElementById('alertBox');
+      box.className = `alert alert-${type} show`;
+      box.textContent = msg;
+      setTimeout(() => box.classList.remove('show'), 5000);
+    }
+
+    function confirmEndElection() {
+      document.getElementById('endElectionModal').classList.add('show');
+    }
+
+    function closeEndElectionModal() {
+      document.getElementById('endElectionModal').classList.remove('show');
+    }
+
+    async function endElection() {
+      closeEndElectionModal();
+      try {
+        const res = await authFetch(`${API}/election/complete`, { method: 'POST' });
+        if (res.ok) {
+          showAlert('success', '✅ Election completed successfully.');
+          loadElectionStatus();
+        } else {
+          showAlert('danger', '❌ Failed to end election.');
+        }
+      } catch {
+        showAlert('danger', '❌ Server error.');
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('admin_token');
+      window.location.href = 'admin-login.html';
+    }
+  </script>
+</body>
+</html>

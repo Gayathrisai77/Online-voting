@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Login — SecureVote</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
+
+  <nav>
+    <a href="index.html" class="nav-logo">🗳 SecureVote</a>
+    <div class="nav-links">
+      <a href="login.html">🔑 Voter Login</a>
+    </div>
+  </nav>
+
+  <div style="display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 80px);padding:2rem;position:relative;z-index:1">
+    <div style="width:100%;max-width:420px">
+      <div class="page-header" style="padding-top:0">
+        <h1>🔧 Admin Panel</h1>
+        <p>Sign in with your administrator credentials</p>
+      </div>
+
+      <div id="alertBox" class="alert"></div>
+
+      <div class="card">
+        <form id="adminLoginForm">
+          <div class="form-group">
+            <label class="form-label">Username</label>
+            <input id="username" class="form-control" type="text" placeholder="Admin username" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input id="password" class="form-control" type="password" placeholder="Admin password" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="loginBtn">🔐 Sign In</button>
+        </form>
+
+        <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border);text-align:center">
+          <a href="index.html" style="color:var(--text-muted);font-size:0.88rem">← Back to Home</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.origin;
+
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true; btn.textContent = '⏳ Signing in...';
+
+      const payload = {
+        username: document.getElementById('username').value.trim(),
+        password: document.getElementById('password').value
+      };
+
+      try {
+        const res = await fetch(`${API}/admin/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.access_token) {
+          localStorage.setItem('admin_token', data.access_token);
+          showAlert('success', '✅ Login successful! Redirecting...');
+          setTimeout(() => window.location.href = 'admin.html', 1000);
+        } else {
+          showAlert('danger', '❌ ' + (data.detail || 'Invalid credentials.'));
+        }
+      } catch {
+        showAlert('danger', '❌ Cannot connect to server. Make sure backend is running.');
+      } finally {
+        btn.disabled = false; btn.textContent = '🔐 Sign In';
+      }
+    });
+
+    function showAlert(type, msg) {
+      const box = document.getElementById('alertBox');
+      box.className = `alert alert-${type} show`;
+      box.textContent = msg;
+    }
+  </script>
+</body>
+</html>

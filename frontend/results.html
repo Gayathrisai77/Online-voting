@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Results — SecureVote</title>
+  <meta name="description" content="Real-time voting results and statistics for the current election." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+    @media(max-width:768px){ .results-grid { grid-template-columns: 1fr; } }
+    .result-bar-row { margin-bottom: 1.25rem; }
+    .result-bar-label { display:flex; justify-content:space-between; margin-bottom:0.4rem; font-size:0.9rem; font-weight:600; }
+    .result-bar-track { height: 14px; background: rgba(255,255,255,0.06); border-radius: 7px; overflow:hidden; }
+    .result-bar-fill { height: 100%; border-radius: 7px; transition: width 1s ease; }
+    .refresh-hint { text-align:center; color:var(--text-muted); font-size:0.8rem; margin-top:1rem; }
+    .winner-card { background: linear-gradient(135deg, rgba(108,99,255,0.15), rgba(0,212,255,0.1)); border: 1px solid rgba(108,99,255,0.3); border-radius: var(--radius); padding: 1.5rem; text-align:center; margin-bottom:2rem; }
+    .winner-card .crown { font-size: 3rem; display:block; }
+    .winner-card h3 { font-size: 1.4rem; font-weight: 800; }
+    .winner-card p { color: var(--text-muted); font-size: 0.9rem; margin-top:0.25rem; }
+  </style>
+</head>
+<body>
+  <div class="bg-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
+
+  <nav>
+    <a href="index.html" class="nav-logo">🗳 SecureVote</a>
+    <div class="nav-links">
+      <a href="login.html">🔑 Login to Vote</a>
+      <a href="register.html">📝 Register</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h1 id="resultsTitle">📊 Live Results</h1>
+      <p id="resultsSubtitle">Real-time election results — auto-refreshes every 15 seconds</p>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+    <div id="loadingSpinner" class="spinner"></div>
+
+    <div id="content" style="display:none">
+      <div class="stats-grid" id="statsGrid"></div>
+
+      <div id="winnerCard" style="display:none" class="winner-card">
+        <span class="crown">👑</span>
+        <h3 id="winnerName"></h3>
+        <p id="winnerDetail"></p>
+      </div>
+
+      <div class="results-grid">
+        <div class="card">
+          <h3 style="margin-bottom:1.5rem;font-size:1.1rem;font-weight:700;">📊 Vote Breakdown</h3>
+          <div id="barsContainer"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:1rem;font-size:1.1rem;font-weight:700;">🥧 Distribution</h3>
+          <canvas id="pieChart" height="260"></canvas>
+        </div>
+      </div>
+
+      <p class="refresh-hint">🔄 Next refresh in <span id="countdown">15</span>s — Last updated: <span id="lastUpdated">—</span></p>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.origin;
+    let pieChart = null;
+    let countdown = 15;
+    const colors = ['#6c63ff','#00d4ff','#ff6584','#ffd740','#00e676','#ff9f43','#a29bfe','#fd79a8'];
+
+    async function loadResults() {
+      try {
+        const [res, electionRes] = await Promise.all([
+          fetch(`${API}/results`),
+          fetch(`${API}/election/status`).catch(() => null)
+        ]);
+        
+        if (electionRes && electionRes.ok) {
+          const electionData = await electionRes.json();
+          if (!electionData.election_active) {
+            document.title = 'Final Results — SecureVote';
+            document.getElementById('resultsTitle').textContent = '📊 Final Election Results';
+            document.getElementById('resultsSubtitle').textContent = 'The election has officially concluded. Here are the final results.';
+            document.querySelector('.refresh-hint').style.display = 'none';
+          }
+        }
+
+        const data = await res.json();
+        document.getElementById('loadingSpinner').style.display = 'none';
+        document.getElementById('content').style.display = 'block';
+        renderResults(data);
+        document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+      } catch {
+        document.getElementById('loadingSpinner').style.display = 'none';
+        document.getElementById('alertBox').className = 'alert alert-warning show';
+        document.getElementById('alertBox').textContent = '⚠️ Could not load results. Make sure the backend is running.';
+        document.getElementById('content').style.display = 'block';
+        // Show demo data if backend is offline
+        renderResults({ candidates: [{name:'Demo Candidate A', party:'Party X', votes:42},{name:'Demo Candidate B', party:'Party Y', votes:28},{name:'Demo Candidate C', party:'Party Z', votes:15}], total_votes: 85 });
+      }
+    }
+
+    function renderResults(data) {
+      const candidates = data.candidates || [];
+      const total = data.total_votes || candidates.reduce((s,c) => s + (c.votes||0), 0);
+
+      // Stats
+      const maxVotes = candidates.length ? Math.max(...candidates.map(c=>c.votes||0)) : 0;
+      const winner = candidates.find(c=>(c.votes||0) === maxVotes);
+      document.getElementById('statsGrid').innerHTML = `
+        <div class="stat-card"><div class="stat-value">${total}</div><div class="stat-label">Total Votes</div></div>
+        <div class="stat-card"><div class="stat-value">${candidates.length}</div><div class="stat-label">Candidates</div></div>
+        <div class="stat-card"><div class="stat-value">${maxVotes}</div><div class="stat-label">Highest Votes</div></div>
+        <div class="stat-card"><div class="stat-value">${total > 0 ? Math.round((maxVotes/total)*100) : 0}%</div><div class="stat-label">Top Share</div></div>
+      `;
+
+      // Winner
+      if (winner && total > 0) {
+        document.getElementById('winnerCard').style.display = 'block';
+        document.getElementById('winnerName').textContent = winner.name;
+        document.getElementById('winnerDetail').textContent = `${winner.party} · ${winner.votes} votes (${Math.round((winner.votes/total)*100)}%)`;
+      }
+
+      // Bars
+      const sorted = [...candidates].sort((a,b) => (b.votes||0)-(a.votes||0));
+      document.getElementById('barsContainer').innerHTML = sorted.map((c, i) => {
+        const pct = total > 0 ? Math.round(((c.votes||0)/total)*100) : 0;
+        return `<div class="result-bar-row">
+          <div class="result-bar-label"><span>${c.name} <span class="badge badge-accent">${c.party}</span></span><span>${c.votes||0} votes (${pct}%)</span></div>
+          <div class="result-bar-track"><div class="result-bar-fill" style="width:${pct}%;background:${colors[i%colors.length]}"></div></div>
+        </div>`;
+      }).join('');
+
+      // Pie Chart
+      const ctx = document.getElementById('pieChart').getContext('2d');
+      if (pieChart) pieChart.destroy();
+      pieChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: candidates.map(c => c.name),
+          datasets: [{ data: candidates.map(c => c.votes||0), backgroundColor: colors, borderWidth: 2, borderColor: 'rgba(10,14,26,0.8)' }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#e8eaf6', font: { family: 'Inter', size: 12 }, padding: 12 } },
+            tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.raw} votes` } }
+          }
+        }
+      });
+    }
+
+    loadResults();
+    setInterval(() => {
+      countdown--;
+      document.getElementById('countdown').textContent = countdown;
+      if (countdown <= 0) { countdown = 15; loadResults(); }
+    }, 1000);
+  </script>
+</body>
+</html>

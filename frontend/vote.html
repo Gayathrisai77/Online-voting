@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cast Your Vote — SecureVote</title>
+  <meta name="description" content="Cast your secure vote. Choose your preferred candidate." />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .candidates-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 1.5rem; }
+    .candidate-card {
+      background: var(--bg-card); backdrop-filter: blur(20px);
+      border: 2px solid var(--border); border-radius: var(--radius);
+      padding: 2rem; text-align: center; cursor: pointer;
+      transition: var(--transition); position: relative;
+    }
+    .candidate-card:hover { border-color: rgba(108,99,255,0.5); transform: translateY(-4px); box-shadow: var(--glow); }
+    .candidate-card.selected { border-color: var(--accent); background: rgba(108,99,255,0.1); }
+    .candidate-card.selected::after { content:"✓ Selected"; position:absolute; top:1rem; right:1rem; background:var(--accent); color:white; font-size:0.75rem; font-weight:700; padding:0.25rem 0.6rem; border-radius:20px; }
+    .candidate-avatar { width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 1rem; }
+    .candidate-name { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .candidate-party { color: var(--text-muted); font-size: 0.88rem; }
+    .voted-banner { background: linear-gradient(135deg, rgba(0,230,118,0.1), rgba(0,188,212,0.1)); border: 1px solid rgba(0,230,118,0.3); border-radius: var(--radius); padding: 2rem; text-align: center; margin-top: 2rem; }
+    .voted-icon { font-size: 4rem; display: block; margin-bottom: 1rem; }
+    .voted-banner h2 { color: var(--success); font-size: 1.5rem; }
+    .vote-action { position: sticky; bottom: 1.5rem; background: rgba(10,14,26,0.9); backdrop-filter: blur(20px); border: 1px solid var(--border); padding: 1rem 1.5rem; border-radius: var(--radius); display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 2rem; }
+    .selected-info { font-size: 0.9rem; color: var(--text-muted); }
+    .selected-info strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="bg-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
+
+  <nav>
+    <a href="index.html" class="nav-logo">🗳 SecureVote</a>
+    <div class="nav-links">
+      <a href="results.html">📊 Results</a>
+      <a href="#" onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h1>Cast Your Vote</h1>
+      <p id="welcomeMsg">Loading your voter information...</p>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+    <div id="loadingSpinner" class="spinner"></div>
+
+    <!-- Already voted -->
+    <div id="votedSection" style="display:none" class="voted-banner">
+      <span class="voted-icon">✅</span>
+      <h2>Vote Already Cast!</h2>
+      <p style="color:var(--text-muted);margin-top:0.5rem">You have already voted in this election. Thank you for participating in democracy.</p>
+      <a href="results.html" class="btn btn-success" style="margin-top:1.5rem">📊 View Live Results</a>
+    </div>
+
+    <!-- Election Completed -->
+    <div id="electionCompletedSection" style="display:none" class="voted-banner">
+      <span class="voted-icon">🛑</span>
+      <h2 style="color:var(--danger)">Election Completed</h2>
+      <p style="color:var(--text-muted);margin-top:0.5rem">The election has been officially closed. No further votes can be cast.</p>
+      <a href="results.html" class="btn btn-primary" style="margin-top:1.5rem">📊 View Final Results</a>
+    </div>
+
+    <!-- Candidates -->
+    <div id="voteSection" style="display:none">
+      <div class="candidates-grid" id="candidatesGrid"></div>
+
+      <div class="vote-action" id="voteAction" style="display:none">
+        <div class="selected-info">
+          Selected: <strong id="selectedDisplay">—</strong>
+        </div>
+        <button class="btn btn-primary" onclick="openConfirmModal()">🗳 Confirm Vote</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal">
+      <h3>🗳 Confirm Your Vote</h3>
+      <p>You are about to cast your vote for <strong id="modalCandidateName" style="color:var(--accent)"></strong>. This action cannot be undone.</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" id="finalVoteBtn" onclick="castVote()">✅ Yes, Vote!</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.origin;
+    let selectedCandidateId = null;
+    let selectedCandidateName = '';
+    const voterId = localStorage.getItem('voter_id');
+
+    window.onload = async () => {
+      if (!voterId) { window.location.href = 'login.html'; return; }
+      document.getElementById('welcomeMsg').textContent = `Welcome, ${voterId} — choose your candidate below`;
+      await loadVoterStatus();
+    };
+
+    async function loadVoterStatus() {
+      try {
+        const electionRes = await fetch(`${API}/election/status`);
+        const electionData = await electionRes.json();
+        
+        document.getElementById('loadingSpinner').style.display = 'none';
+
+        if (!electionData.election_active) {
+          document.getElementById('welcomeMsg').textContent = `Welcome, ${voterId}!`;
+          document.getElementById('electionCompletedSection').style.display = 'block';
+          return;
+        }
+
+        const res = await fetch(`${API}/voters/${voterId}`);
+        if (res.status === 404) { window.location.href = 'login.html'; return; }
+        const voter = await res.json();
+        
+        document.getElementById('welcomeMsg').textContent = `Welcome, ${voter.name || voterId}!`;
+        if (voter.has_voted) {
+          document.getElementById('votedSection').style.display = 'block';
+        } else {
+          document.getElementById('voteSection').style.display = 'block';
+          loadCandidates();
+        }
+      } catch {
+        document.getElementById('loadingSpinner').style.display = 'none';
+        document.getElementById('voteSection').style.display = 'block';
+        loadCandidates();
+      }
+    }
+
+    async function loadCandidates() {
+      try {
+        const res = await fetch(`${API}/candidates`);
+        const candidates = await res.json();
+        const grid = document.getElementById('candidatesGrid');
+        const emojis = ['🦁','🦅','🌟','🔥','⚡','🌊','🏆','🌺'];
+        if (!candidates.length) {
+          grid.innerHTML = '<p style="color:var(--text-muted);grid-column:1/-1;text-align:center;padding:3rem">No candidates have been added yet. Please check back later.</p>';
+          return;
+        }
+        grid.innerHTML = candidates.map((c, i) => `
+          <div class="candidate-card" id="card-${c.id}">
+            <div class="candidate-avatar">${emojis[i % emojis.length]}</div>
+            <div class="candidate-name">${c.name}</div>
+            <div class="candidate-party"><span class="badge badge-accent">${c.party}</span></div>
+            <div style="margin-top: 1.25rem;">
+              <button class="btn btn-primary btn-block" style="padding: 0.5rem;" onclick="selectCandidate(${c.id}, '${c.name}', document.getElementById('card-${c.id}'))">Select to Vote</button>
+            </div>
+          </div>
+        `).join('');
+      } catch {
+        showAlert('danger', '❌ Failed to load candidates. Ensure backend is running.');
+      }
+    }
+
+    function selectCandidate(id, name, cardEl) {
+      document.querySelectorAll('.candidate-card').forEach(c => c.classList.remove('selected'));
+      cardEl.classList.add('selected');
+      selectedCandidateId = id;
+      selectedCandidateName = name;
+      document.getElementById('selectedDisplay').textContent = name;
+      document.getElementById('voteAction').style.display = 'flex';
+    }
+
+    function openConfirmModal() {
+      if (!selectedCandidateId) return;
+      document.getElementById('modalCandidateName').textContent = selectedCandidateName;
+      document.getElementById('confirmModal').classList.add('show');
+    }
+
+    function closeModal() {
+      document.getElementById('confirmModal').classList.remove('show');
+    }
+
+    async function castVote() {
+      const btn = document.getElementById('finalVoteBtn');
+      btn.disabled = true; btn.textContent = '⏳ Casting vote...';
+      try {
+        const res = await fetch(`${API}/votes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ voter_id_str: voterId, candidate_id: selectedCandidateId })
+        });
+        const data = await res.json();
+        closeModal();
+        if (res.ok) {
+          showAlert('success', '✅ Your vote has been cast successfully!');
+          setTimeout(() => {
+            document.getElementById('voteSection').style.display = 'none';
+            document.getElementById('votedSection').style.display = 'block';
+          }, 1500);
+        } else {
+          showAlert('danger', '❌ ' + (data.detail || 'Voting failed.'));
+        }
+      } catch {
+        closeModal();
+        showAlert('danger', '❌ Server error. Please try again.');
+      } finally {
+        btn.disabled = false; btn.textContent = '✅ Yes, Vote!';
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('voter_id');
+      localStorage.removeItem('voter_token');
+      window.location.href = 'index.html';
+    }
+
+    function showAlert(type, msg) {
+      const box = document.getElementById('alertBox');
+      box.className = `alert alert-${type} show`;
+      box.textContent = msg;
+      setTimeout(() => box.classList.remove('show'), 6000);
+    }
+  </script>
+</body>
+</html>
